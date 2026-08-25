@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>FPS Battle Royale</title>
-    <script src="https://www.babylonjs-playground.com/babylon.js"></script>
+    <script src="https://cdn.babylonjs.com/babylon.js"></script>
     <style>
         * {
             margin: 0;
@@ -82,6 +82,7 @@
             font-size: 20px;
             text-shadow: 0 0 10px #00ff00;
             pointer-events: none;
+            z-index: 50;
         }
 
         #healthHUD {
@@ -108,7 +109,7 @@
         }
 
         .crosshair {
-            position: absolute;
+            position: fixed;
             top: 50%;
             left: 50%;
             transform: translate(-50%, -50%);
@@ -116,6 +117,7 @@
             height: 30px;
             border: 2px solid #00ff00;
             pointer-events: none;
+            z-index: 101;
         }
 
         .crosshair::before,
@@ -179,10 +181,10 @@
         <!-- Game HUD -->
         <div id="gameHUD" style="display: none;">
             <div class="crosshair"></div>
-            <div id="timerHUD">5:00</div>
-            <div id="killsHUD">Kills: 0</div>
-            <div id="healthHUD">Health: 100/100</div>
-            <div id="ammoHUD">Ammo: 30/120</div>
+            <div class="hud" id="timerHUD">5:00</div>
+            <div class="hud" id="killsHUD">Kills: 0</div>
+            <div class="hud" id="healthHUD">❤️ Health: 100/100</div>
+            <div class="hud" id="ammoHUD">🔫 Ammo: 30/120</div>
         </div>
     </div>
 
@@ -200,10 +202,13 @@
             maxAmmo: 120,
             kills: 0,
             gameTime: 300,
-            enemies: []
+            enemies: [],
+            initialized: false
         };
 
         function initGame() {
+            if (game.initialized) return;
+            
             console.log('Initializing game...');
             
             const canvas = document.getElementById('renderCanvas');
@@ -215,6 +220,7 @@
             game.camera.attachControl(canvas, true);
             game.camera.speed = 0.15;
             game.camera.angularSensibility = 1000;
+            game.camera.inertia = 0.7;
             
             // Lighting
             const light1 = new BABYLON.HemisphericLight('light', new BABYLON.Vector3(0, 1, 0), game.scene);
@@ -268,6 +274,7 @@
                 game.engine.resize();
             });
             
+            game.initialized = true;
             console.log('Game initialized successfully!');
         }
 
@@ -324,7 +331,8 @@
             
             const mins = Math.floor(remaining / 60);
             const secs = remaining % 60;
-            document.getElementById('timerHUD').textContent = mins + ':' + (secs < 10 ? '0' : '') + secs;
+            const timerEl = document.getElementById('timerHUD');
+            if (timerEl) timerEl.textContent = mins + ':' + (secs < 10 ? '0' : '') + secs;
             
             // Update enemies
             game.enemies.forEach(enemy => {
@@ -377,7 +385,8 @@
                     
                     if (enemy.health <= 0 && enemy.team === 'enemy') {
                         game.kills++;
-                        document.getElementById('killsHUD').textContent = 'Kills: ' + game.kills;
+                        const killsEl = document.getElementById('killsHUD');
+                        if (killsEl) killsEl.textContent = '⚔️ Kills: ' + game.kills;
                         enemy.mesh.dispose();
                         game.enemies = game.enemies.filter(e => e.mesh !== hit.mesh);
                     }
@@ -386,20 +395,23 @@
         }
 
         function updateHealth() {
-            document.getElementById('healthHUD').textContent = 'Health: ' + Math.floor(game.health) + '/' + game.maxHealth;
+            const healthEl = document.getElementById('healthHUD');
+            if (healthEl) healthEl.textContent = '❤️ Health: ' + Math.floor(game.health) + '/' + game.maxHealth;
         }
 
         function updateAmmo() {
-            document.getElementById('ammoHUD').textContent = 'Ammo: ' + game.ammo + '/' + game.maxAmmo;
+            const ammoEl = document.getElementById('ammoHUD');
+            if (ammoEl) ammoEl.textContent = '🔫 Ammo: ' + game.ammo + '/' + game.maxAmmo;
         }
 
         function startGame() {
             console.log('Starting game...');
             
             document.getElementById('homeScreen').classList.remove('active');
-            document.getElementById('gameHUD').style.display = 'block';
+            const gameHUD = document.getElementById('gameHUD');
+            if (gameHUD) gameHUD.style.display = 'block';
             
-            if (!game.engine) {
+            if (!game.initialized) {
                 initGame();
             }
             
@@ -417,7 +429,8 @@
 
         function endGame(won) {
             game.isPlaying = false;
-            document.getElementById('gameHUD').style.display = 'none';
+            const gameHUD = document.getElementById('gameHUD');
+            if (gameHUD) gameHUD.style.display = 'none';
             
             const coinsEarned = won ? 500 : 250;
             game.coins += coinsEarned;
@@ -437,11 +450,11 @@
             
             const shopItems = document.getElementById('shopItems');
             shopItems.innerHTML = `
-                <p>AR-15: 0 coins (FREE)</p>
-                <p>M4A1: 500 coins</p>
-                <p>Shotgun: 800 coins</p>
-                <p>Sniper: 1200 coins</p>
-                <p>Knife: 100 coins</p>
+                <p>🔫 AR-15: 0 coins (FREE)</p>
+                <p>🔫 M4A1: 500 coins</p>
+                <p>🔫 Shotgun: 800 coins</p>
+                <p>🔫 Sniper: 1200 coins</p>
+                <p>🗡️ Knife: 100 coins</p>
             `;
         }
 
