@@ -30,47 +30,61 @@ let engine, scene, camera, light;
 let enemies = [];
 let isPlaying = false;
 let gameStartTime = 0;
+let lastShotTime = 0;
+let gameInitialized = false;
 
 function initializeScene() {
+    if (gameInitialized) return;
+    
     const canvas = document.getElementById('renderCanvas');
+    if (!canvas) return;
+    
     engine = new BABYLON.Engine(canvas, true);
     scene = new BABYLON.Scene(engine);
+    scene.collisionsEnabled = true;
+    scene.gravity = new BABYLON.Vector3(0, -9.81, 0);
     
     // Camera (First Person)
-    camera = new BABYLON.UniversalCamera('camera1', new BABYLON.Vector3(0, 1.6, 0));
+    camera = new BABYLON.UniversalCamera('camera1', new BABYLON.Vector3(0, 1.6, -50));
     camera.attachControl(canvas, true);
     camera.speed = 0.15;
     camera.inertia = 0.5;
     camera.angularSensibility = 1000;
+    camera.checkCollisions = true;
+    camera.collisionRadius = new BABYLON.Vector3(0.2, 0.9, 0.2);
     
     // Lights
-    light = new BABYLON.HemisphericLight('light1', new BABYLON.Vector3(0, 1, 0));
-    light.intensity = 0.9;
+    const light1 = new BABYLON.HemisphericLight('light1', new BABYLON.Vector3(0, 1, 0));
+    light1.intensity = 1.2;
     
-    let pointLight = new BABYLON.PointLight('pointLight', new BABYLON.Vector3(0, 10, 0));
-    pointLight.range = 100;
-    pointLight.intensity = 0.5;
+    const pointLight = new BABYLON.PointLight('pointLight', new BABYLON.Vector3(0, 50, 0));
+    pointLight.range = 500;
+    pointLight.intensity = 0.8;
     
-    // Sky
+    // Skybox
     const skybox = BABYLON.MeshBuilder.CreateBox('skyBox', { size: 1000 }, scene);
     const skyMaterial = new BABYLON.StandardMaterial('skyMat', scene);
-    skyMaterial.emissiveColor = new BABYLON.Color3(0.3, 0.5, 0.7);
+    skyMaterial.emissiveColor = new BABYLON.Color3(0.5, 0.7, 0.9);
+    skyMaterial.backFaceCulling = false;
     skybox.material = skyMaterial;
     
     // Ground
     const ground = BABYLON.MeshBuilder.CreateGround('ground', { width: 500, height: 500 }, scene);
     const groundMaterial = new BABYLON.StandardMaterial('groundMat', scene);
-    groundMaterial.diffuse = new BABYLON.Color3(0.2, 0.5, 0.2);
+    groundMaterial.diffuse = new BABYLON.Color3(0.4, 0.6, 0.3);
     ground.material = groundMaterial;
     ground.checkCollisions = true;
-    
-    // Camera collision
-    camera.checkCollisions = true;
-    camera.collisionRadius = new BABYLON.Vector3(0.2, 0.9, 0.2);
     
     // Create game objects
     createGameEnvironment();
     createEnemies();
+    
+    // Add mouse click handler for shooting
+    canvas.addEventListener('click', () => {
+        if (isPlaying) {
+            shoot();
+        }
+    });
     
     // Register render loop
     engine.runRenderLoop(() => {
@@ -83,19 +97,27 @@ function initializeScene() {
     window.addEventListener('resize', () => {
         engine.resize();
     });
+    
+    gameInitialized = true;
+    console.log('Game initialized successfully');
 }
 
 function createGameEnvironment() {
     // Create some buildings/obstacles
-    for (let i = 0; i < 10; i++) {
-        const box = BABYLON.MeshBuilder.CreateBox('box' + i, { size: Math.random() * 20 + 10 }, scene);
+    for (let i = 0; i < 15; i++) {
+        const size = Math.random() * 20 + 10;
+        const box = BABYLON.MeshBuilder.CreateBox('obstacle' + i, { size: size }, scene);
         box.position = new BABYLON.Vector3(
             (Math.random() - 0.5) * 400,
-            (Math.random() * 20 + 10) / 2,
+            size / 2,
             (Math.random() - 0.5) * 400
         );
-        const mat = new BABYLON.StandardMaterial('mat' + i, scene);
-        mat.diffuse = new BABYLON.Color3(Math.random(), Math.random(), Math.random());
+        const mat = new BABYLON.StandardMaterial('obstacleMat' + i, scene);
+        mat.diffuse = new BABYLON.Color3(
+            0.3 + Math.random() * 0.4,
+            0.3 + Math.random() * 0.4,
+            0.3 + Math.random() * 0.4
+        );
         box.material = mat;
         box.checkCollisions = true;
     }
@@ -104,24 +126,25 @@ function createGameEnvironment() {
 function createEnemies() {
     enemies = [];
     
-    // Create 5 enemy AI
+    // Create 5 enemy AI (Red team)
     for (let i = 0; i < 5; i++) {
-        const sphere = BABYLON.MeshBuilder.CreateSphere('enemy' + i, { diameter: 1 }, scene);
+        const sphere = BABYLON.MeshBuilder.CreateSphere('enemy' + i, { diameter: 1.5 }, scene);
         sphere.position = new BABYLON.Vector3(
-            (Math.random() - 0.5) * 300,
+            (Math.random() - 0.5) * 300 + 100,
             1,
-            (Math.random() - 0.5) * 300
+            (Math.random() - 0.5) * 300 + 100
         );
         
         const enemyMaterial = new BABYLON.StandardMaterial('enemyMat' + i, scene);
-        enemyMaterial.diffuse = new BABYLON.Color3(1, 0, 0); // Red for enemy team
+        enemyMaterial.diffuse = new BABYLON.Color3(1, 0.2, 0.2); // Red
         sphere.material = enemyMaterial;
+        sphere.checkCollisions = true;
         
         const enemy = {
             mesh: sphere,
             health: 100,
             team: 'enemy',
-            speed: 0.05,
+            speed: 0.03,
             shootCooldown: 0,
             isAlive: true
         };
@@ -129,24 +152,25 @@ function createEnemies() {
         enemies.push(enemy);
     }
     
-    // Create 5 ally AI
+    // Create 5 ally AI (Green team)
     for (let i = 0; i < 5; i++) {
-        const sphere = BABYLON.MeshBuilder.CreateSphere('ally' + i, { diameter: 1 }, scene);
+        const sphere = BABYLON.MeshBuilder.CreateSphere('ally' + i, { diameter: 1.5 }, scene);
         sphere.position = new BABYLON.Vector3(
-            (Math.random() - 0.5) * 300 - 100,
+            (Math.random() - 0.5) * 300 - 150,
             1,
-            (Math.random() - 0.5) * 300
+            (Math.random() - 0.5) * 300 - 150
         );
         
         const allyMaterial = new BABYLON.StandardMaterial('allyMat' + i, scene);
-        allyMaterial.diffuse = new BABYLON.Color3(0, 1, 0); // Green for allies
+        allyMaterial.diffuse = new BABYLON.Color3(0.2, 1, 0.2); // Green
         sphere.material = allyMaterial;
+        sphere.checkCollisions = true;
         
         const ally = {
             mesh: sphere,
             health: 100,
             team: 'ally',
-            speed: 0.05,
+            speed: 0.03,
             shootCooldown: 0,
             isAlive: true
         };
@@ -162,28 +186,56 @@ function updateGame() {
     updateTimer(remaining);
     
     // Update enemies AI
-    enemies.forEach(enemy => {
+    enemies.forEach((enemy, index) => {
         if (!enemy.isAlive) return;
         
-        // Simple AI - move towards player or allies
-        const targetPos = enemy.team === 'enemy' ? camera.position : new BABYLON.Vector3(-100, 1, 0);
-        const direction = targetPos.subtract(enemy.mesh.position).normalize();
+        // Simple AI - move towards target
+        let targetPos;
+        if (enemy.team === 'enemy') {
+            targetPos = camera.position;
+        } else {
+            // Allies move towards enemies
+            const nearestEnemy = enemies.find(e => e.team === 'enemy' && e.isAlive);
+            targetPos = nearestEnemy ? nearestEnemy.mesh.position : camera.position;
+        }
         
-        enemy.mesh.position.addInPlace(direction.scale(enemy.speed));
+        const direction = targetPos.subtract(enemy.mesh.position).normalize();
+        const newPos = enemy.mesh.position.add(direction.scale(enemy.speed));
+        
+        // Clamp to ground level
+        if (newPos.y < 1) newPos.y = 1;
+        enemy.mesh.position = newPos;
+        
         enemy.shootCooldown--;
         
-        // Shoot at player
+        // Enemies shoot at player
         if (enemy.team === 'enemy' && enemy.shootCooldown <= 0) {
             const dist = BABYLON.Vector3.Distance(camera.position, enemy.mesh.position);
-            if (dist < 100) {
-                damagePlayer(Math.random() * 5 + 5);
-                enemy.shootCooldown = 60;
+            if (dist < 150) {
+                damagePlayer(Math.random() * 3 + 2);
+                enemy.shootCooldown = 120; // Shoot less frequently
+            }
+        }
+        
+        // Allies shoot at enemies
+        if (enemy.team === 'ally' && enemy.shootCooldown <= 0) {
+            const targets = enemies.filter(e => e.team === 'enemy' && e.isAlive);
+            if (targets.length > 0) {
+                const target = targets[0];
+                const dist = BABYLON.Vector3.Distance(target.mesh.position, enemy.mesh.position);
+                if (dist < 150) {
+                    target.health -= Math.random() * 5 + 3;
+                    if (target.health <= 0) {
+                        target.isAlive = false;
+                        target.mesh.dispose();
+                        gameState.enemyScore++;
+                        updateTeamScore();
+                    }
+                    enemy.shootCooldown = 120;
+                }
             }
         }
     });
-    
-    // Handle player input
-    handlePlayerInput();
     
     // Game over check
     if (remaining <= 0) {
@@ -191,19 +243,11 @@ function updateGame() {
     }
 }
 
-function handlePlayerInput() {
-    if (BABYLON.KeyboardEventTypes.KeyDown) {
-        // Shooting
-        const canvas = document.getElementById('renderCanvas');
-        canvas.addEventListener('click', () => {
-            if (gameState.ammo > 0) {
-                shoot();
-            }
-        });
-    }
-}
-
 function shoot() {
+    const now = Date.now();
+    if (now - lastShotTime < 100) return; // Prevent spam
+    lastShotTime = now;
+    
     if (gameState.ammo <= 0) return;
     
     gameState.ammo--;
@@ -220,20 +264,58 @@ function shoot() {
     });
     
     if (hit && hit.hit) {
-        // Find the enemy
         const enemy = enemies.find(e => e.mesh === hit.mesh);
-        if (enemy) {
+        if (enemy && enemy.isAlive) {
             enemy.health -= 25;
+            
+            // Visual feedback - change color briefly
+            const originalColor = enemy.mesh.material.diffuse.clone();
+            enemy.mesh.material.diffuse = new BABYLON.Color3(1, 1, 0);
+            
+            setTimeout(() => {
+                if (enemy.mesh.material) {
+                    enemy.mesh.material.diffuse = originalColor;
+                }
+            }, 100);
+            
             if (enemy.health <= 0) {
                 enemy.isAlive = false;
-                enemy.mesh.dispose();
                 
                 if (enemy.team === 'enemy') {
                     gameState.kills++;
                     gameState.teamScore++;
                     updateKillCount();
                     updateTeamScore();
+                    
+                    // Create new enemy to replace
+                    const newEnemy = BABYLON.MeshBuilder.CreateSphere('enemy_new', { diameter: 1.5 }, scene);
+                    newEnemy.position = new BABYLON.Vector3(
+                        (Math.random() - 0.5) * 300 + 100,
+                        1,
+                        (Math.random() - 0.5) * 300 + 100
+                    );
+                    const mat = new BABYLON.StandardMaterial('newEnemyMat', scene);
+                    mat.diffuse = new BABYLON.Color3(1, 0.2, 0.2);
+                    newEnemy.material = mat;
+                    newEnemy.checkCollisions = true;
+                    
+                    const newEnemyObj = {
+                        mesh: newEnemy,
+                        health: 100,
+                        team: 'enemy',
+                        speed: 0.03,
+                        shootCooldown: 0,
+                        isAlive: true
+                    };
+                    enemies.push(newEnemyObj);
                 }
+                
+                // Dispose old mesh after delay
+                setTimeout(() => {
+                    try {
+                        enemy.mesh.dispose();
+                    } catch (e) {}
+                }, 200);
             }
         }
     }
@@ -250,35 +332,46 @@ function damagePlayer(damage) {
 }
 
 function updateHealth() {
-    document.getElementById('healthFill').style.width = (gameState.health / gameState.maxHealth * 100) + '%';
-    document.getElementById('healthText').textContent = gameState.health + '/' + gameState.maxHealth;
+    const fillElement = document.getElementById('healthFill');
+    const textElement = document.getElementById('healthText');
+    if (fillElement) fillElement.style.width = (gameState.health / gameState.maxHealth * 100) + '%';
+    if (textElement) textElement.textContent = gameState.health + '/' + gameState.maxHealth;
 }
 
 function updateAmmo() {
-    document.getElementById('ammoText').textContent = gameState.ammo + '/' + gameState.maxAmmo;
+    const ammoText = document.getElementById('ammoText');
+    if (ammoText) ammoText.textContent = gameState.ammo + '/' + gameState.maxAmmo;
 }
 
 function updateKillCount() {
-    document.getElementById('killCount').textContent = 'Kills: ' + gameState.kills;
+    const killCount = document.getElementById('killCount');
+    if (killCount) killCount.textContent = 'Kills: ' + gameState.kills;
 }
 
 function updateTeamScore() {
-    document.getElementById('teamScore').textContent = 'Team: ' + gameState.teamScore + ' | Enemy: ' + gameState.enemyScore;
+    const teamScore = document.getElementById('teamScore');
+    if (teamScore) teamScore.textContent = 'Team: ' + gameState.teamScore + ' | Enemy: ' + gameState.enemyScore;
 }
 
 function updateTimer(seconds) {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    document.getElementById('timer').textContent = mins + ':' + (secs < 10 ? '0' : '') + secs;
+    const timer = document.getElementById('timer');
+    if (timer) {
+        const mins = Math.floor(seconds / 60);
+        const secs = seconds % 60;
+        timer.textContent = mins + ':' + (secs < 10 ? '0' : '') + secs;
+    }
 }
 
 function startGame() {
     // Hide home screen
-    document.getElementById('homeScreen').classList.remove('active');
-    document.getElementById('gameHUD').style.display = 'block';
+    const homeScreen = document.getElementById('homeScreen');
+    if (homeScreen) homeScreen.classList.remove('active');
     
-    // Initialize scene if not done
-    if (!engine) {
+    const gameHUD = document.getElementById('gameHUD');
+    if (gameHUD) gameHUD.style.display = 'block';
+    
+    // Initialize scene
+    if (!gameInitialized) {
         initializeScene();
     }
     
@@ -298,14 +391,13 @@ function startGame() {
     isPlaying = true;
     gameStartTime = Date.now();
     
-    // Lock pointer
-    document.getElementById('renderCanvas').requestPointerLock = document.getElementById('renderCanvas').requestPointerLock || document.getElementById('renderCanvas').mozRequestPointerLock;
-    document.getElementById('renderCanvas').requestPointerLock();
+    console.log('Game started!');
 }
 
 function endGame(won = gameState.teamScore > gameState.enemyScore) {
     isPlaying = false;
-    document.getElementById('gameHUD').style.display = 'none';
+    const gameHUD = document.getElementById('gameHUD');
+    if (gameHUD) gameHUD.style.display = 'none';
     
     // Calculate coins earned
     const coinsEarned = won ? 500 : 250;
@@ -314,33 +406,49 @@ function endGame(won = gameState.teamScore > gameState.enemyScore) {
     
     // Show game over screen
     const gameOverContent = document.getElementById('gameOverContent');
-    if (won) {
-        gameOverContent.classList.remove('lose');
-        gameOverContent.classList.add('win');
-        gameOverContent.querySelector('h1').textContent = 'VICTORY!';
-    } else {
-        gameOverContent.classList.remove('win');
-        gameOverContent.classList.add('lose');
-        gameOverContent.querySelector('h1').textContent = 'DEFEAT!';
+    if (gameOverContent) {
+        if (won) {
+            gameOverContent.classList.remove('lose');
+            gameOverContent.classList.add('win');
+            const h1 = gameOverContent.querySelector('h1');
+            if (h1) h1.textContent = 'VICTORY!';
+        } else {
+            gameOverContent.classList.remove('win');
+            gameOverContent.classList.add('lose');
+            const h1 = gameOverContent.querySelector('h1');
+            if (h1) h1.textContent = 'DEFEAT!';
+        }
     }
     
-    document.getElementById('finalKills').textContent = gameState.kills;
-    gameOverContent.querySelector('.coins-earned').textContent = '+' + coinsEarned;
+    const finalKills = document.getElementById('finalKills');
+    if (finalKills) finalKills.textContent = gameState.kills;
     
-    document.getElementById('gameOverScreen').classList.add('active');
+    const coinsEarned_elem = gameOverContent ? gameOverContent.querySelector('.coins-earned') : null;
+    if (coinsEarned_elem) coinsEarned_elem.textContent = '+' + coinsEarned;
+    
+    const gameOverScreen = document.getElementById('gameOverScreen');
+    if (gameOverScreen) gameOverScreen.classList.add('active');
+    
+    console.log('Game ended! Won:', won);
 }
 
 function showShop() {
-    document.getElementById('homeScreen').classList.remove('active');
-    document.getElementById('shopScreen').classList.add('active');
+    const homeScreen = document.getElementById('homeScreen');
+    if (homeScreen) homeScreen.classList.remove('active');
+    
+    const shopScreen = document.getElementById('shopScreen');
+    if (shopScreen) shopScreen.classList.add('active');
     
     updateShopDisplay();
 }
 
 function updateShopDisplay() {
-    document.getElementById('shopCoins').textContent = gameState.coins;
+    const shopCoins = document.getElementById('shopCoins');
+    if (shopCoins) shopCoins.textContent = gameState.coins;
     
     const shopGrid = document.getElementById('shopGrid');
+    if (!shopGrid) return;
+    
     shopGrid.innerHTML = '';
     
     weapons.forEach(weapon => {
@@ -363,7 +471,10 @@ function buyWeapon(weaponId) {
     
     if (!weapon) return;
     if (gameState.ownedWeapons.includes(weaponId)) return;
-    if (gameState.coins < weapon.price) return;
+    if (gameState.coins < weapon.price) {
+        alert('Not enough coins!');
+        return;
+    }
     
     gameState.coins -= weapon.price;
     gameState.ownedWeapons.push(weaponId);
@@ -375,14 +486,23 @@ function buyWeapon(weaponId) {
 }
 
 function backToHome() {
-    document.getElementById('shopScreen').classList.remove('active');
-    document.getElementById('gameOverScreen').classList.remove('active');
-    document.getElementById('homeScreen').classList.add('active');
+    const shopScreen = document.getElementById('shopScreen');
+    if (shopScreen) shopScreen.classList.remove('active');
     
-    document.getElementById('coinsDisplay').textContent = gameState.coins;
+    const gameOverScreen = document.getElementById('gameOverScreen');
+    if (gameOverScreen) gameOverScreen.classList.remove('active');
+    
+    const homeScreen = document.getElementById('homeScreen');
+    if (homeScreen) homeScreen.classList.add('active');
+    
+    const coinsDisplay = document.getElementById('coinsDisplay');
+    if (coinsDisplay) coinsDisplay.textContent = gameState.coins;
 }
 
 // Initialize coins display on page load
 window.addEventListener('load', () => {
-    document.getElementById('coinsDisplay').textContent = gameState.coins;
+    const coinsDisplay = document.getElementById('coinsDisplay');
+    if (coinsDisplay) coinsDisplay.textContent = gameState.coins;
+    
+    console.log('Page loaded, game ready to start');
 });
