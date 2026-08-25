@@ -5,27 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>FPS Battle Royale</title>
     <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-
-        body {
-            font-family: Arial, sans-serif;
-            background: #000;
-            color: #00ff00;
-            overflow: hidden;
-        }
-
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { width: 100%; height: 100vh; overflow: hidden; font-family: Arial, sans-serif; }
+        
         #gameCanvas {
-            width: 100%;
-            height: 100vh;
             display: block;
-            background: #1a1a1a;
+            width: 100%;
+            height: 100%;
         }
 
-        /* Screens */
         .screen {
             position: fixed;
             top: 0;
@@ -38,6 +26,7 @@
             align-items: center;
             background: rgba(0, 0, 0, 0.98);
             z-index: 1000;
+            color: #00ff00;
         }
 
         .screen.active {
@@ -60,15 +49,12 @@
             border-radius: 5px;
             cursor: pointer;
             font-weight: bold;
-            transition: all 0.2s;
         }
 
         .button:hover {
             background: #00cc00;
-            transform: scale(1.05);
         }
 
-        /* HUD */
         #hud {
             position: fixed;
             width: 100%;
@@ -84,36 +70,20 @@
             display: block;
         }
 
-        .hud-item {
+        .hud-text {
             position: absolute;
             color: #00ff00;
             font-size: 18px;
-            text-shadow: 0 0 5px #00ff00;
             font-weight: bold;
+            text-shadow: 0 0 5px #00ff00;
             background: rgba(0, 0, 0, 0.5);
             padding: 8px 12px;
-            border-radius: 3px;
         }
 
-        #topLeft {
-            top: 20px;
-            left: 20px;
-        }
-
-        #topRight {
-            top: 20px;
-            right: 20px;
-        }
-
-        #bottomLeft {
-            bottom: 20px;
-            left: 20px;
-        }
-
-        #bottomRight {
-            bottom: 20px;
-            right: 20px;
-        }
+        #kills { top: 20px; left: 20px; }
+        #timer { top: 20px; right: 20px; }
+        #health { bottom: 20px; left: 20px; }
+        #ammo { bottom: 20px; right: 20px; }
 
         .crosshair {
             position: fixed;
@@ -124,56 +94,21 @@
             height: 20px;
             border: 2px solid #00ff00;
             z-index: 501;
-            pointer-events: none;
         }
 
-        .crosshair::before,
-        .crosshair::after {
-            content: '';
-            position: absolute;
-            background: #00ff00;
-        }
-
-        .crosshair::before {
-            width: 2px;
-            height: 8px;
-            left: 9px;
-            top: -8px;
-        }
-
-        .crosshair::after {
-            width: 8px;
-            height: 2px;
-            left: -8px;
-            top: 9px;
-        }
-
-        /* Shop */
         .shop-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            grid-template-columns: repeat(2, 150px);
             gap: 15px;
-            max-width: 800px;
-            max-height: 400px;
-            overflow-y: auto;
             margin: 20px;
         }
 
         .shop-item {
             background: rgba(0, 255, 0, 0.1);
             border: 2px solid #00ff00;
-            padding: 15px;
-            border-radius: 5px;
+            padding: 10px;
+            border-radius: 3px;
             text-align: center;
-        }
-
-        .shop-item h3 {
-            margin-bottom: 10px;
-        }
-
-        .shop-item button {
-            width: 100%;
-            margin-top: 10px;
         }
 
         .coins-display {
@@ -189,8 +124,8 @@
     <div id="homeScreen" class="screen active">
         <h1>🎮 FPS BATTLE ROYALE</h1>
         <div class="coins-display">💰 Coins: <span id="coinsDisplay">1000</span></div>
-        <button class="button" onclick="startGame()">PLAY GAME</button>
-        <button class="button" onclick="showShop()">SHOP</button>
+        <button class="button" onclick="startGame()">▶ PLAY GAME</button>
+        <button class="button" onclick="showShop()">🛒 SHOP</button>
     </div>
 
     <!-- Shop Screen -->
@@ -206,7 +141,7 @@
         <h1 id="gameOverTitle">GAME OVER</h1>
         <div style="font-size: 24px; margin: 20px;">
             Kills: <span id="finalKills">0</span><br>
-            Coins Earned: <span id="finalCoins">0</span>
+            Coins: <span id="finalCoins">0</span>
         </div>
         <button class="button" onclick="backHome()">HOME</button>
     </div>
@@ -214,18 +149,16 @@
     <!-- HUD -->
     <div id="hud">
         <div class="crosshair"></div>
-        <div class="hud-item" id="topLeft">⚔️ Kills: 0</div>
-        <div class="hud-item" id="topRight">⏱️ Time: 5:00</div>
-        <div class="hud-item" id="bottomLeft">❤️ Health: 100/100</div>
-        <div class="hud-item" id="bottomRight">🔫 Ammo: 30/120</div>
+        <div class="hud-text" id="kills">⚔️ Kills: 0</div>
+        <div class="hud-text" id="timer">⏱️ Time: 5:00</div>
+        <div class="hud-text" id="health">❤️ HP: 100/100</div>
+        <div class="hud-text" id="ammo">🔫 Ammo: 30/120</div>
     </div>
 
     <script src="https://cdn.babylonjs.com/babylon.js"></script>
     <script>
-        console.log('Game script loaded');
-
-        // Game Variables
-        const gameData = {
+        // Game State
+        const game = {
             coins: parseInt(localStorage.getItem('coins') || '1000'),
             kills: 0,
             health: 100,
@@ -233,8 +166,11 @@
             ammo: 30,
             maxAmmo: 120,
             gameTime: 300,
-            gameStartTime: 0,
-            isPlaying: false
+            startTime: 0,
+            isPlaying: false,
+            engine: null,
+            scene: null,
+            camera: null
         };
 
         const weapons = [
@@ -245,144 +181,117 @@
             { name: 'Knife', price: 100 }
         ];
 
-        // Babylon Variables
-        let engine, scene, camera;
-        let gameInitialized = false;
-
-        // Init 3D Game
-        function init3D() {
-            if (gameInitialized) {
-                console.log('Game already initialized, skipping');
-                return;
-            }
-
-            console.log('Initializing 3D game...');
-
+        // Initialize Babylon.js
+        function initBabylon() {
+            console.log('Starting Babylon.js initialization...');
+            
             const canvas = document.getElementById('gameCanvas');
-            if (!canvas) {
-                console.error('Canvas not found!');
-                return;
-            }
-
+            
             // Create engine
-            engine = new BABYLON.Engine(canvas, true);
-            if (!engine) {
-                console.error('Engine creation failed!');
-                return;
-            }
+            game.engine = new BABYLON.Engine(canvas, true);
             console.log('Engine created');
-
-            // Create scene
-            scene = new BABYLON.Scene(engine);
-            scene.clearColor = new BABYLON.Color3(0.5, 0.7, 1);
+            
+            // Create scene with light gray background
+            game.scene = new BABYLON.Scene(game.engine);
+            game.scene.clearColor = new BABYLON.Color3(0.6, 0.8, 1);
             console.log('Scene created');
-
-            // Camera
-            camera = new BABYLON.UniversalCamera('camera', new BABYLON.Vector3(0, 2, -30));
-            camera.attachControl(canvas, true);
-            camera.speed = 0.15;
-            camera.angularSensibility = 1000;
+            
+            // Camera - positioned to see everything
+            game.camera = new BABYLON.UniversalCamera('camera', new BABYLON.Vector3(0, 10, -40));
+            game.camera.attachControl(canvas, true);
+            game.camera.speed = 0.2;
+            game.camera.angularSensibility = 1000;
+            game.camera.target = new BABYLON.Vector3(0, 0, 0);
             console.log('Camera created');
-
-            // Lighting
-            const light1 = new BABYLON.HemisphericLight('light1', new BABYLON.Vector3(1, 1, 1), scene);
-            light1.intensity = 1.5;
-            console.log('Lighting added');
-
-            // Ground
-            const ground = BABYLON.MeshBuilder.CreateGround('ground', { width: 300, height: 300 }, scene);
-            const groundMat = new BABYLON.StandardMaterial('groundMat', scene);
-            groundMat.diffuse = new BABYLON.Color3(0.2, 0.6, 0.2);
+            
+            // Lights
+            const light1 = new BABYLON.HemisphericLight('light1', new BABYLON.Vector3(1, 1, 1), game.scene);
+            light1.intensity = 1.8;
+            const light2 = new BABYLON.PointLight('light2', new BABYLON.Vector3(0, 50, 0), game.scene);
+            light2.range = 200;
+            console.log('Lights created');
+            
+            // Ground - LARGE and visible
+            const ground = BABYLON.MeshBuilder.CreateGround('ground', { width: 500, height: 500, subdivisions: 2 }, game.scene);
+            const groundMat = new BABYLON.StandardMaterial('groundMat', game.scene);
+            groundMat.diffuse = new BABYLON.Color3(0.2, 0.7, 0.2);
+            groundMat.specularColor = new BABYLON.Color3(0.2, 0.2, 0.2);
             ground.material = groundMat;
             console.log('Ground created');
-
-            // Create boxes (obstacles)
-            for (let i = 0; i < 8; i++) {
-                const box = BABYLON.MeshBuilder.CreateBox('box' + i, { size: 10 }, scene);
+            
+            // Create boxes
+            for (let i = 0; i < 10; i++) {
+                const box = BABYLON.MeshBuilder.CreateBox('box' + i, { size: 15 }, game.scene);
                 box.position = new BABYLON.Vector3(
-                    (Math.random() - 0.5) * 250,
-                    5,
-                    (Math.random() - 0.5) * 250
+                    (Math.random() - 0.5) * 300,
+                    10,
+                    (Math.random() - 0.5) * 300
                 );
-                const boxMat = new BABYLON.StandardMaterial('boxMat' + i, scene);
-                boxMat.diffuse = new BABYLON.Color3(Math.random() * 0.7, Math.random() * 0.7, Math.random() * 0.7);
-                box.material = boxMat;
+                const mat = new BABYLON.StandardMaterial('mat' + i, game.scene);
+                mat.diffuse = new BABYLON.Color3(Math.random() * 0.8, Math.random() * 0.8, Math.random() * 0.8);
+                box.material = mat;
             }
-            console.log('Obstacles created');
-
-            // Create enemies (red spheres)
+            console.log('Boxes created');
+            
+            // Create red enemy spheres - VISIBLE
             for (let i = 0; i < 5; i++) {
-                const enemy = BABYLON.MeshBuilder.CreateSphere('enemy' + i, { diameter: 2, segments: 16 }, scene);
-                enemy.position = new BABYLON.Vector3(
-                    (Math.random() - 0.5) * 150 + 80,
-                    1.5,
-                    (Math.random() - 0.5) * 150 + 80
+                const sphere = BABYLON.MeshBuilder.CreateSphere('enemy' + i, { diameter: 3, segments: 32 }, game.scene);
+                sphere.position = new BABYLON.Vector3(
+                    (Math.random() - 0.5) * 200 + 100,
+                    5,
+                    (Math.random() - 0.5) * 200 + 100
                 );
-                const enemyMat = new BABYLON.StandardMaterial('enemyMat' + i, scene);
-                enemyMat.diffuse = new BABYLON.Color3(1, 0.2, 0.2);
-                enemy.material = enemyMat;
+                const sphereMat = new BABYLON.StandardMaterial('sphereMat' + i, game.scene);
+                sphereMat.diffuse = new BABYLON.Color3(1, 0.2, 0.2);
+                sphereMat.specularColor = new BABYLON.Color3(1, 1, 1);
+                sphere.material = sphereMat;
             }
-            console.log('Enemies created');
-
+            console.log('Enemy spheres created');
+            
             // Click to shoot
-            canvas.addEventListener('click', () => {
-                if (gameData.isPlaying && gameData.ammo > 0) {
-                    gameData.ammo--;
-                    gameData.kills++;
+            canvas.addEventListener('click', (event) => {
+                if (game.isPlaying && game.ammo > 0) {
+                    game.ammo--;
+                    game.kills++;
                     updateHUD();
                 }
             });
-
+            
             // Render loop
-            engine.runRenderLoop(() => {
-                if (gameData.isPlaying) {
-                    updateGame();
+            game.engine.runRenderLoop(() => {
+                if (game.isPlaying) {
+                    const elapsed = Math.floor((Date.now() - game.startTime) / 1000);
+                    if (elapsed >= game.gameTime) {
+                        endGame();
+                    }
+                    // Random damage
+                    if (Math.random() < 0.01 && game.health > 0) {
+                        game.health -= Math.random() * 2 + 1;
+                        if (game.health <= 0) endGame();
+                    }
+                    updateHUD();
                 }
-                scene.render();
+                game.scene.render();
             });
-
+            
             window.addEventListener('resize', () => {
-                engine.resize();
+                game.engine.resize();
             });
-
-            gameInitialized = true;
-            console.log('3D game initialized successfully!');
-        }
-
-        // Update Game
-        function updateGame() {
-            const elapsed = Math.floor((Date.now() - gameData.gameStartTime) / 1000);
-            const remaining = Math.max(0, gameData.gameTime - elapsed);
-
-            if (remaining <= 0) {
-                endGame();
-                return;
-            }
-
-            // Random damage from enemies
-            if (Math.random() < 0.01) {
-                gameData.health -= Math.random() * 2 + 1;
-                if (gameData.health < 0) gameData.health = 0;
-                if (gameData.health <= 0) {
-                    endGame();
-                    return;
-                }
-            }
-
-            updateHUD();
+            
+            console.log('Babylon.js initialization complete!');
         }
 
         // Update HUD
         function updateHUD() {
-            const elapsed = Math.floor((Date.now() - gameData.gameStartTime) / 1000);
-            const remaining = Math.max(0, gameData.gameTime - elapsed);
+            const elapsed = Math.floor((Date.now() - game.startTime) / 1000);
+            const remaining = Math.max(0, game.gameTime - elapsed);
             const mins = Math.floor(remaining / 60);
             const secs = remaining % 60;
-
-            document.getElementById('topLeft').textContent = '⚔️ Kills: ' + gameData.kills;
-            document.getElementById('topRight').textContent = '⏱️ Time: ' + mins + ':' + (secs < 10 ? '0' : '') + secs;
-            document.getElementById('bottomLeft').textContent = '❤️ Health: ' + Math.floor(gameData.health) + '/' + gameData.maxHealth;
-            document.getElementById('bottomRight').textContent = '🔫 Ammo: ' + gameData.ammo + '/' + gameData.maxAmmo;
+            
+            document.getElementById('kills').textContent = '⚔️ Kills: ' + game.kills;
+            document.getElementById('timer').textContent = '⏱️ Time: ' + mins + ':' + (secs < 10 ? '0' : '') + secs;
+            document.getElementById('health').textContent = '❤️ HP: ' + Math.floor(game.health) + '/' + game.maxHealth;
+            document.getElementById('ammo').textContent = '🔫 Ammo: ' + game.ammo + '/' + game.maxAmmo;
         }
 
         // Start Game
@@ -390,17 +299,16 @@
             console.log('Starting game...');
             document.getElementById('homeScreen').classList.remove('active');
             document.getElementById('hud').classList.add('active');
-
-            if (!gameInitialized) {
-                init3D();
+            
+            if (!game.engine) {
+                initBabylon();
             }
-
-            gameData.kills = 0;
-            gameData.health = gameData.maxHealth;
-            gameData.ammo = gameData.maxAmmo;
-            gameData.isPlaying = true;
-            gameData.gameStartTime = Date.now();
-
+            
+            game.kills = 0;
+            game.health = game.maxHealth;
+            game.ammo = game.maxAmmo;
+            game.isPlaying = true;
+            game.startTime = Date.now();
             updateHUD();
             console.log('Game started!');
         }
@@ -408,68 +316,64 @@
         // End Game
         function endGame() {
             console.log('Game ended');
-            gameData.isPlaying = false;
+            game.isPlaying = false;
             document.getElementById('hud').classList.remove('active');
-
-            const coinsEarned = Math.floor(gameData.kills * 10 + 500);
-            gameData.coins += coinsEarned;
-            localStorage.setItem('coins', gameData.coins);
-
-            document.getElementById('gameOverTitle').textContent = gameData.health > 0 ? 'VICTORY!' : 'DEFEATED!';
-            document.getElementById('finalKills').textContent = gameData.kills;
-            document.getElementById('finalCoins').textContent = '+' + coinsEarned;
+            
+            const earned = Math.floor(game.kills * 10 + 500);
+            game.coins += earned;
+            localStorage.setItem('coins', game.coins);
+            
+            document.getElementById('gameOverTitle').textContent = game.health > 0 ? '🏆 VICTORY!' : '💀 DEFEATED!';
+            document.getElementById('finalKills').textContent = game.kills;
+            document.getElementById('finalCoins').textContent = '+' + earned;
             document.getElementById('gameOverScreen').classList.add('active');
         }
 
         // Show Shop
         function showShop() {
-            console.log('Showing shop');
             document.getElementById('homeScreen').classList.remove('active');
             document.getElementById('shopScreen').classList.add('active');
-            document.getElementById('shopCoins').textContent = gameData.coins;
-
-            const shopGrid = document.getElementById('shopGrid');
-            shopGrid.innerHTML = '';
-
+            document.getElementById('shopCoins').textContent = game.coins;
+            
+            const grid = document.getElementById('shopGrid');
+            grid.innerHTML = '';
             weapons.forEach((w, i) => {
                 const item = document.createElement('div');
                 item.className = 'shop-item';
                 item.innerHTML = `
-                    <h3>🔫 ${w.name}</h3>
-                    <p>Price: <span style="color: #ffff00">${w.price}</span> coins</p>
-                    <button class="button" onclick="buyWeapon(${i})">BUY</button>
+                    <h3>${w.name}</h3>
+                    <p>${w.price} coins</p>
+                    <button class="button" style="width: 100%;" onclick="buyWeapon(${i})">BUY</button>
                 `;
-                shopGrid.appendChild(item);
+                grid.appendChild(item);
             });
         }
 
         // Buy Weapon
-        function buyWeapon(index) {
-            const weapon = weapons[index];
-            if (gameData.coins >= weapon.price) {
-                gameData.coins -= weapon.price;
-                localStorage.setItem('coins', gameData.coins);
-                alert('✅ Bought ' + weapon.name + '!');
-                document.getElementById('shopCoins').textContent = gameData.coins;
+        function buyWeapon(i) {
+            const w = weapons[i];
+            if (game.coins >= w.price) {
+                game.coins -= w.price;
+                localStorage.setItem('coins', game.coins);
+                alert('✅ Bought ' + w.name);
                 showShop();
             } else {
-                alert('❌ Not enough coins! Need ' + weapon.price + ' but have ' + gameData.coins);
+                alert('❌ Not enough coins!');
             }
         }
 
-        // Back to Home
+        // Back Home
         function backHome() {
-            console.log('Back to home');
             document.getElementById('shopScreen').classList.remove('active');
             document.getElementById('gameOverScreen').classList.remove('active');
             document.getElementById('homeScreen').classList.add('active');
-            document.getElementById('coinsDisplay').textContent = gameData.coins;
+            document.getElementById('coinsDisplay').textContent = game.coins;
         }
 
-        // Initialize on load
+        // Initialize
         window.addEventListener('load', () => {
-            console.log('Window loaded');
-            document.getElementById('coinsDisplay').textContent = gameData.coins;
+            console.log('Page loaded');
+            document.getElementById('coinsDisplay').textContent = game.coins;
         });
     </script>
 </body>
