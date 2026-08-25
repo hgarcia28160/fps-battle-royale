@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FPS Battle Royale</title>
+    <script src="https://cdn.babylonjs.com/babylon.js"></script>
+    <script src="https://cdn.babylonjs.com/materials/babylonjs.materials.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            overflow: hidden;
+            background: #000;
+        }
+
+        #renderCanvas {
+            width: 100%;
+            height: 100vh;
+            display: block;
+        }
+
+        /* UI Styles */
+        #ui {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        .screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: none;
+            pointer-events: auto;
+            background: rgba(0, 0, 0, 0.95);
+        }
+
+        .screen.active {
+            display: flex;
+        }
+
+        /* Home Screen */
+        #homeScreen {
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 30px;
+        }
+
+        #homeScreen h1 {
+            font-size: 64px;
+            color: #00ff00;
+            text-shadow: 0 0 20px #00ff00;
+            font-weight: bold;
+        }
+
+        #homeScreen .coins-display {
+            font-size: 28px;
+            color: #ffff00;
+            background: rgba(255, 255, 0, 0.1);
+            padding: 15px 30px;
+            border-radius: 10px;
+            border: 2px solid #ffff00;
+        }
+
+        .button {
+            padding: 15px 40px;
+            font-size: 20px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: bold;
+            text-transform: uppercase;
+            pointer-events: auto;
+        }
+
+        .btn-play {
+            background: linear-gradient(135deg, #00ff00, #00cc00);
+            color: #000;
+            box-shadow: 0 0 20px #00ff00;
+        }
+
+        .btn-play:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 30px #00ff00;
+        }
+
+        .btn-shop {
+            background: linear-gradient(135deg, #ff9900, #ff6600);
+            color: #fff;
+            box-shadow: 0 0 20px #ff6600;
+        }
+
+        .btn-shop:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 30px #ff6600;
+        }
+
+        .btn-back {
+            background: #666;
+            color: #fff;
+            padding: 10px 20px;
+            font-size: 14px;
+        }
+
+        .btn-back:hover {
+            background: #888;
+        }
+
+        /* Shop Screen */
+        #shopScreen {
+            flex-direction: column;
+            justify-content: flex-start;
+            align-items: center;
+            padding: 40px;
+            gap: 20px;
+        }
+
+        #shopScreen h1 {
+            font-size: 48px;
+            color: #ff9900;
+            margin-bottom: 20px;
+        }
+
+        .shop-header {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+            color: #ffff00;
+            font-size: 24px;
+        }
+
+        .shop-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            width: 90%;
+            max-width: 1200px;
+        }
+
+        .shop-item {
+            background: rgba(50, 50, 50, 0.8);
+            border: 2px solid #ff9900;
+            border-radius: 10px;
+            padding: 20px;
+            text-align: center;
+            color: #fff;
+            transition: all 0.3s;
+        }
+
+        .shop-item:hover {
+            background: rgba(70, 70, 70, 0.9);
+            box-shadow: 0 0 15px #ff9900;
+        }
+
+        .shop-item h3 {
+            color: #ff9900;
+            margin-bottom: 10px;
+            font-size: 22px;
+        }
+
+        .shop-item p {
+            color: #aaa;
+            margin-bottom: 15px;
+            font-size: 14px;
+        }
+
+        .shop-item .price {
+            color: #ffff00;
+            font-size: 20px;
+            margin-bottom: 15px;
+            font-weight: bold;
+        }
+
+        .shop-item button {
+            width: 100%;
+            padding: 10px;
+            background: #00ff00;
+            color: #000;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s;
+        }
+
+        .shop-item button:hover {
+            background: #00cc00;
+            box-shadow: 0 0 10px #00ff00;
+        }
+
+        .shop-item button:disabled {
+            background: #666;
+            cursor: not-allowed;
+            color: #aaa;
+        }
+
+        /* HUD During Gameplay */
+        #gameHUD {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: none;
+        }
+
+        .hud-top {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: #00ff00;
+            font-size: 18px;
+            text-shadow: 0 0 10px #00ff00;
+        }
+
+        .hud-health {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            color: #ff0000;
+            font-size: 20px;
+        }
+
+        .health-bar {
+            width: 200px;
+            height: 25px;
+            background: #333;
+            border: 2px solid #00ff00;
+            border-radius: 5px;
+            margin-top: 5px;
+            overflow: hidden;
+        }
+
+        .health-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #00ff00, #ffff00);
+            width: 100%;
+            transition: width 0.2s;
+        }
+
+        .hud-ammo {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            color: #ffff00;
+            font-size: 20px;
+            text-align: right;
+        }
+
+        .hud-weapon {
+            position: absolute;
+            bottom: 100px;
+            right: 20px;
+            color: #00ff00;
+            font-size: 18px;
+        }
+
+        .timer {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            color: #ff0000;
+            font-size: 32px;
+            font-weight: bold;
+            text-shadow: 0 0 10px #ff0000;
+        }
+
+        .kill-count {
+            position: absolute;
+            top: 100px;
+            right: 20px;
+            color: #ffff00;
+            font-size: 20px;
+        }
+
+        /* Game Over Screen */
+        #gameOverScreen {
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 30px;
+        }
+
+        .game-over-content h1 {
+            font-size: 64px;
+            margin-bottom: 20px;
+            text-shadow: 0 0 20px currentColor;
+        }
+
+        .game-over-content.win h1 {
+            color: #00ff00;
+        }
+
+        .game-over-content.lose h1 {
+            color: #ff0000;
+        }
+
+        .stats {
+            color: #ffff00;
+            font-size: 20px;
+            text-align: center;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 20px;
+            border-radius: 10px;
+            min-width: 300px;
+        }
+
+        .stats p {
+            margin: 10px 0;
+        }
+
+        .coins-earned {
+            color: #00ff00;
+            font-size: 28px;
+            font-weight: bold;
+        }
+
+        .crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 30px;
+            height: 30px;
+            pointer-events: none;
+        }
+
+        .crosshair::before,
+        .crosshair::after {
+            content: '';
+            position: absolute;
+            background: #00ff00;
+            opacity: 0.8;
+        }
+
+        .crosshair::before {
+            width: 2px;
+            height: 10px;
+            left: 14px;
+            top: 0;
+        }
+
+        .crosshair::after {
+            width: 10px;
+            height: 2px;
+            left: 0;
+            top: 14px;
+        }
+
+        .dot {
+            position: absolute;
+            width: 4px;
+            height: 4px;
+            background: #00ff00;
+            border-radius: 50%;
+            left: 13px;
+            top: 13px;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="renderCanvas"></canvas>
+    
+    <div id="ui">
+        <!-- Home Screen -->
+        <div id="homeScreen" class="screen active">
+            <h1>⚔️ FPS BATTLE ROYALE ⚔️</h1>
+            <div class="coins-display">💰 Coins: <span id="coinsDisplay">0</span></div>
+            <button class="button btn-play" onclick="startGame()">PLAY</button>
+            <button class="button btn-shop" onclick="showShop()">SHOP</button>
+        </div>
+
+        <!-- Shop Screen -->
+        <div id="shopScreen" class="screen">
+            <h1>⚙️ WEAPON SHOP ⚙️</h1>
+            <div class="shop-header">
+                <span>💰 Coins: <span id="shopCoins">0</span></span>
+                <button class="button btn-back" onclick="backToHome()">BACK</button>
+            </div>
+            <div class="shop-grid" id="shopGrid"></div>
+        </div>
+
+        <!-- Game Over Screen -->
+        <div id="gameOverScreen" class="screen">
+            <div class="game-over-content win" id="gameOverContent">
+                <h1>VICTORY!</h1>
+                <div class="stats">
+                    <p>Kills: <span id="finalKills">0</span></p>
+                    <p>Coins Earned: <span class="coins-earned">+500</span></p>
+                </div>
+                <button class="button btn-play" onclick="backToHome()">BACK TO HOME</button>
+            </div>
+        </div>
+
+        <!-- Game HUD -->
+        <div id="gameHUD">
+            <div class="crosshair">
+                <div class="dot"></div>
+            </div>
+            <div class="hud-top">
+                <div>Team Deathmatch</div>
+                <div id="teamScore">Team: 0 | Enemy: 0</div>
+            </div>
+            <div class="timer" id="timer">5:00</div>
+            <div class="kill-count" id="killCount">Kills: 0</div>
+            <div class="hud-weapon" id="weaponDisplay">AR-15</div>
+            <div class="hud-health">
+                <div>HEALTH</div>
+                <div class="health-bar">
+                    <div class="health-fill" id="healthFill"></div>
+                </div>
+                <div id="healthText">100/100</div>
+            </div>
+            <div class="hud-ammo">
+                <div id="ammoText">30/120</div>
+                <div style="font-size: 14px; color: #aaa;">AMMO</div>
+            </div>
+        </div>
+    </div>
+
+    <script src="game.js"></script>
+</body>
+</html>
